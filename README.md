@@ -37,30 +37,45 @@ This page lets you upload an image, provide the auth token, and view the result 
 
 ### POST /remove-bg
 
-Remove background from uploaded image.
+Send a multipart request with an image in the `file` field. The maximum upload
+size is 10 MiB. Supported formats are JPEG, PNG, WebP, BMP and TIFF.
 
-**Headers:**
-- Authorization: Bearer your-secret-token
+Use an `Authorization: Bearer <token>` header or a multipart field named
+`token`. The legacy query parameter still works. Supply only one credential
+per request. Existing query and header values take precedence over form data.
 
-**Body:** Multipart form data
-- file: Image file (JPEG, PNG, WebP, BMP, TIFF)
-- token: your-secret-token (alternative to header)
+```bash
+curl --fail-with-body "http://localhost:8000/remove-bg" \
+  -H "Authorization: Bearer $AUTH_TOKEN" \
+  -F "file=@image.jpg" \
+  --output result.png
+```
 
-**Response:** PNG image with background removed
+Set `AUTH_TOKEN` in your shell to the same value as the service before running
+this example. A successful response contains PNG bytes and a `Processing-Time`
+header for the inference step. Errors use FastAPI's JSON `detail` field.
 
-**Limits:**
-- Max file size: 10MB
-- Allowed types: image/jpeg, image/png, image/webp, image/bmp, image/tiff
+| Status | Meaning |
+| --- | --- |
+| 400 | Empty file, invalid image or unsupported media type |
+| 401 | Missing or incorrect token |
+| 413 | File larger than 10 MiB |
+| 422 | Missing file field |
+| 500 | Image processing failed |
 
 ## Testing
 
-Use Postman or curl:
+Run the HTTP contract tests from the project root in a fresh virtual environment.
+These tests use FastAPI's in-process client and a stand-in for rembg. They
+exercise upload parsing, Pillow decoding and PNG encoding without downloading
+model weights or opening a network port.
 
 ```bash
-curl -X POST "http://localhost:8000/remove-bg" \
-  -H "Authorization: Bearer your-secret-token" \
-  -F "file=@image.jpg"
+python -m pip install fastapi==0.115.0 python-multipart==0.0.9 pillow==10.4.0 httpx==0.28.1
+python -m unittest discover -s tests -v
 ```
+
+Use the upload example above with a running service to check actual background removal.
 
 ## Deployment to HidenCloud
 
